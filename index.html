@@ -362,7 +362,6 @@ Our team manages permits, accommodation, transport, porters, guides, and logisti
 
     <p class="form-note">After you submit, Luna will confirm your details with you by email. For Featured and Premium listings she&rsquo;ll also email you a secure payment link — no payment is taken on this page.</p>
     <button type="submit" class="btn-submit">Send my listing</button>
-    <p class="launch-line">Submissions open at launch — the form starts accepting entries the day the new site goes live.</p>
     <p class="form-status" id="formStatus" role="status" hidden></p>
   </form>
 </section>
@@ -498,7 +497,10 @@ Our team manages permits, accommodation, transport, porters, guides, and logisti
     });
     syncTier();
 
-    function processFile(file, box){
+    var photoStore = { photoSingle: [], photoMulti: [] };
+    var photosPending = 0;
+    function processFile(file, box, store){
+      photosPending++;
       var url = URL.createObjectURL(file);
       var img = new Image();
       img.onload = function(){
@@ -511,7 +513,9 @@ Our team manages permits, accommodation, transport, porters, guides, and logisti
         c.getContext('2d').drawImage(img, 0, 0, cw, ch);
         URL.revokeObjectURL(url);
         c.toBlob(function(blob){
+          photosPending--;
           if (!blob) return;
+          store.push(blob);
           var fig = document.createElement('figure');
           var im = document.createElement('img');
           im.src = URL.createObjectURL(blob);
@@ -522,7 +526,7 @@ Our team manages permits, accommodation, transport, porters, guides, and logisti
           box.appendChild(fig);
         }, 'image/jpeg', 0.85);
       };
-      img.onerror = function(){ URL.revokeObjectURL(url); };
+      img.onerror = function(){ photosPending--; URL.revokeObjectURL(url); };
       img.src = url;
     }
     function wireUpload(inputId, boxId){
@@ -530,11 +534,37 @@ Our team manages permits, accommodation, transport, porters, guides, and logisti
       var box = document.getElementById(boxId);
       input.addEventListener('change', function(){
         box.innerHTML = '';
-        Array.prototype.forEach.call(input.files, function(f){ processFile(f, box); });
+        var store = [];
+        photoStore[inputId] = store;
+        Array.prototype.forEach.call(input.files, function(f){ processFile(f, box, store); });
       });
     }
     wireUpload('photoSingle', 'previewsSingle');
     wireUpload('photoMulti', 'previewsMulti');
+
+    var SB_URL = 'https://qqusbzltsxqkgamreabp.supabase.co';
+    var SB_KEY = 'sb_publishable_V4WP2tOJtWqrASNNU0eIvw_9BgWxMdC';
+    function uploadPhoto(blob, i){
+      var name = 'web-' + Date.now() + '-' + i + '-' + Math.random().toString(36).slice(2, 8) + '.jpg';
+      return fetch(SB_URL + '/storage/v1/object/fotos-negocios/' + name, {
+        method: 'POST',
+        headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': 'image/jpeg' },
+        body: blob
+      }).then(function(r){
+        if (!r.ok) throw new Error('photo upload failed');
+        return SB_URL + '/storage/v1/object/public/fotos-negocios/' + name;
+      });
+    }
+    function waitForPhotos(){
+      return new Promise(function(resolve){
+        var tries = 0;
+        (function check(){
+          if (photosPending <= 0 || tries > 100){ resolve(); return; }
+          tries++;
+          setTimeout(check, 100);
+        })();
+      });
+    }
 
     form.addEventListener('submit', function(e){
       e.preventDefault();
@@ -543,9 +573,60 @@ Our team manages permits, accommodation, transport, porters, guides, and logisti
       if (!biz.value.trim()){ biz.focus(); biz.reportValidity(); return; }
       if (!email.value.trim() || email.checkValidity() === false){ email.focus(); email.reportValidity(); return; }
       var st = document.getElementById('formStatus');
+      var btn = form.querySelector('.btn-submit');
       st.hidden = false;
-      st.textContent = 'Submissions open at launch \u2014 this form starts accepting entries when the new Discover Isla Bonita goes live, so nothing was sent just now. Thanks for getting your details ready!';
+      st.textContent = 'Sending your listing\u2026';
       st.scrollIntoView({behavior:'smooth', block:'center'});
+      btn.disabled = true;
+
+      var tierVal = form.querySelector('input[name="tier"]:checked').value;
+      var purpose = form.querySelector('input[name="purpose"]:checked').value;
+      var blobs = tierVal === 'featured' ? photoStore.photoSingle : (tierVal === 'premium' ? photoStore.photoMulti : []);
+      var photoFailed = false;
+
+      waitForPhotos().then(function(){
+        var chain = Promise.resolve([]);
+        blobs.forEach(function(blob, i){
+          chain = chain.then(function(urls){
+            return uploadPhoto(blob, i).then(function(u){ urls.push(u); return urls; }, function(){ photoFailed = true; return urls; });
+          });
+        });
+        return chain;
+      }).then(function(urls){
+        var row = {
+          nombre: biz.value.trim(),
+          categoria: document.getElementById('fCat').value,
+          whatsapp: document.getElementById('fWa').value.trim(),
+          descripcion: document.getElementById('fDesc').value.trim(),
+          direccion: document.getElementById('fLoc').value.trim(),
+          horario: '',
+          email: email.value.trim(),
+          nombre_contacto: document.getElementById('fFirst').value.trim(),
+          apellido_contacto: document.getElementById('fLast').value.trim(),
+          tier: tierVal.charAt(0).toUpperCase() + tierVal.slice(1),
+          negocio_existente: purpose === 'claim' ? biz.value.trim() : '',
+          foto_url: urls.join('\n')
+        };
+        return fetch(SB_URL + '/rest/v1/registros', {
+          method: 'POST',
+          headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
+          body: JSON.stringify(row)
+        });
+      }).then(function(r){
+        if (!r.ok) throw new Error('submission failed');
+        var html = '<h3>Thank you \u2014 your listing is on its way!</h3>' +
+          '<p>Your details have been sent. Luna will verify them and be in touch by email to confirm everything is right \u2014 you can go back and forth with her there until your listing is exactly how you want it. For Featured and Premium listings she\u2019ll also send your secure payment link in that email.</p>';
+        if (photoFailed){
+          html += '<p>One thing: your photo didn\u2019t come through with the form. No problem \u2014 just reply to Luna\u2019s email and attach it there, and she\u2019ll add it for you.</p>';
+        }
+        form.innerHTML = html;
+        form.scrollIntoView({behavior:'smooth', block:'center'});
+      }).catch(function(){
+        btn.disabled = false;
+        st.hidden = false;
+        st.innerHTML = 'Sorry \u2014 something went wrong and your listing wasn\u2019t sent. Please try again, or email Luna at <a href="mailto:discoverislabonita@gmail.com">discoverislabonita@gmail.com</a> and she\u2019ll take care of it for you.';
+        st.scrollIntoView({behavior:'smooth', block:'center'});
+      });
     });
   }
 
