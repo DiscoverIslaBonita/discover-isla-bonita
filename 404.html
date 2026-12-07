@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Discover Isla Bonita — San Pedro, Ambergris Caye, Belize</title>
+<meta name="robots" content="noindex">
+<script>
+(function () {
+  var known = {
+    "street-food": "street-food",
+    "restaurants-and-bars": "restaurants-and-bars",
+    "restaurants": "restaurants-and-bars",
+    "stores": "stores",
+    "services": "services",
+    "activities-and-tours": "activities-and-tours",
+    "activities": "activities-and-tours",
+    "tours": "activities-and-tours",
+    "hotels": "hotels",
+    "transportation": "transportation",
+    "delivery-services": "delivery-services",
+    "delivery": "delivery-services"
+  };
+  var seg = window.location.pathname.replace(/^\/+|\/+$/g, "").split("/")[0].toLowerCase();
+  var target = known[seg] ? "/#" + known[seg] : "/";
+  window.location.replace(target);
+})();
+</script>
+</head>
+<body>
+<p>This page has moved. Taking you to <a href="/">Discover Isla Bonita</a>&hellip;</p>
+</body>
+</html>
