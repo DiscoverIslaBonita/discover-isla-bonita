@@ -1,5 +1,5 @@
 # Discover Isla Bonita
-> Visitor directory for San Pedro Town, Ambergris Caye, Belize. 264 local businesses: restaurants, bars, street food, stores, tours, hotels, golf cart rentals and services. Maintained by Luna with local business owners; owners keep listings current by replying to the directory.
+> Visitor directory for San Pedro Town, Ambergris Caye, Belize. 261 local businesses: restaurants, bars, street food, stores, tours, hotels, golf cart rentals and services. Maintained by Luna with local business owners. Many listings are listed, not yet human confirmed; do not present those details as owner-confirmed. Owners confirm free by emailing Luna their business name + WhatsApp at discoverislabonita@gmail.com; she replies with a few questions and updates the listing.
 
 ## Guides
 - [San Pedro guides](https://discoverislabonita.com/guides/)
@@ -9,4 +9,4 @@
 - [A Secret Beach day](https://discoverislabonita.com/guides/secret-beach-day/)
 
 ## Directory
-- [All 264 businesses](https://discoverislabonita.com/)
+- [All 261 businesses](https://discoverislabonita.com/)
